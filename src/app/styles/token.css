@@ -1,0 +1,68 @@
+/* ========== Design Tokens (Light/Dark) ==========
+   Gunakan var ini via Tailwind arbitrary values:
+   contoh: bg-[var(--bg)] text-[var(--fg)] border-[var(--border)]
+   atau untuk accent: bg-[var(--accent)] text-[var(--accent-fg)]
+   ================================================= */
+
+/* ===== Light (default) — stronger contrast ===== */
+:root {
+  /* Base */
+  --bg: #ffffff;            /* pure white biar bersih */
+  --fg: #0b1220;            /* teks utama lebih gelap (≈slate-950) */
+  --heading: #0b1220;
+  --muted: #475569;         /* slate-600 (lebih kebaca drpd #6b7280) */
+
+  /* Surfaces */
+  --surface: #f5f7fb;       /* subtle blueish white, biar beda dari pure white */
+  --surface-2: #eef2f7;     /* sedikit lebih kontras untuk card dalam */
+  --border: #d1d8e0;        /* jelas tapi nggak terlalu tebal */
+
+  /* Accent (pilih salah satu nuansa—ini indigo/blue modern) */
+  --accent: #3b82f6;        /* blue-500 */
+  --accent-fg: #071221;     /* teks di atas accent */
+  /* Bisa ganti ke: #6366f1 (indigo-500) kalau mau ungu kebiruan */
+
+  /* Focus ring & states */
+  --ring: #60a5fa;          /* blue-400 */
+  --success: #16a34a;       /* green-600 */
+  --warning: #d97706;       /* amber-600 */
+  --danger:  #dc2626;       /* red-600 */
+
+  /* Radius & shadow */
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow-soft: 0 8px 24px rgba(15, 23, 42, 0.08);
+
+  /* Selection */
+  --selection-bg: rgba(59, 130, 246, 0.18);
+  --selection-fg: #0b1220;
+
+  /* Layout */
+  --container: 1200px;
+}
+
+
+/* Dark theme override (via next-themes -> <html class="dark">) */
+.dark {
+  --bg:            #05060f;
+  --fg:            #e6ecf3;
+
+  --surface:       #0a0c14;
+  --surface-2:     #10131d;
+  --muted:         #9aa3af;
+  --border:        #252a36;
+
+  --accent:        #a5b4fc; /* indigo glow */
+  --accent-fg:     #0b0e17;
+
+  --ring:          #818cf8;
+
+  --heading:       #f2f4f8;
+  --subtle:        #b6becb;
+
+  --shadow:        0 12px 40px rgba(0,0,0,.55);
+  --shadow-soft:   0 8px 28px rgba(0,0,0,.45);
+
+  --selection-bg:  rgba(165, 180, 252, 0.22);
+  --selection-fg:  var(--heading);
+}
