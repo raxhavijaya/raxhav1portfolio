@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ThemeToggle from "../ui/ThemeToggle";
 import { Home, UserRound, FolderKanban, Mail } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { ScrollSmoother } from "gsap/ScrollSmoother";
 
 const ITEMS = [
   { id: "home", label: "Home", href: "#home", icon: Home },
@@ -14,8 +15,10 @@ const ITEMS = [
 ];
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+const SHRINK_BP = 1024;
+const MAX_SCROLL = 800;
+const MIN_W = 840;
 
-// Smooth scroll + update hash + pindah fokus (A11y)
 function prefersReduced() {
   return (
     typeof window !== "undefined" &&
@@ -29,10 +32,15 @@ function scrollToSection(href) {
   const el = document.getElementById(id);
   if (!el) return;
 
-  el.scrollIntoView({
-    behavior: prefersReduced() ? "auto" : "smooth",
-    block: "start",
-  });
+  const smoother = ScrollSmoother?.get?.();
+  if (smoother) {
+    smoother.scrollTo(el, true);
+  } else {
+    el.scrollIntoView({
+      behavior: prefersReduced() ? "auto" : "smooth",
+      block: "start",
+    });
+  }
 
   const url = new URL(window.location.href);
   url.hash = id;
@@ -50,26 +58,40 @@ function scrollToSection(href) {
 export default function Navbar() {
   const [activeId, setActiveId] = useState("");
   const [elevate, setElevate] = useState(false);
+  const [compact, setCompact] = useState(false);
   const [widthPx, setWidthPx] = useState(null);
   const rafRef = useRef(0);
   const reduce = useReducedMotion();
 
-  // Desktop shrink on scroll
+  // shrink-on-scroll + set --nav-offset
   useEffect(() => {
-    const MAX_SCROLL = 900;
-    const MIN_W = 840;
-
     const onScroll = () => {
       if (rafRef.current) return;
       rafRef.current = requestAnimationFrame(() => {
         const sc = window.scrollY || 0;
-        setElevate(sc > 4);
-        if (window.innerWidth >= 1024) {
-          const maxW = Math.floor(window.innerWidth * 0.92);
-          const p = clamp(sc / MAX_SCROLL, 0, 1);
-          const ease = 1 - Math.pow(1 - p, 4);
-          const w = Math.max(MIN_W, Math.round(maxW - (maxW - MIN_W) * ease));
-          setWidthPx(w);
+        setElevate(sc > 0);
+
+        const isCompact = sc > 120;
+        setCompact(isCompact);
+
+        // update CSS var untuk anchor offset
+        const isDesktop = window.innerWidth >= 1024;
+        const offset = isDesktop ? (isCompact ? 80 : 88) : 0;
+        document.documentElement.style.setProperty(
+          "--nav-offset",
+          `${offset}px`
+        );
+
+        if (window.innerWidth >= SHRINK_BP) {
+          if (sc <= 0) {
+            setWidthPx(null);
+          } else {
+            const maxW = Math.floor(window.innerWidth * 0.8);
+            const p = clamp(sc / MAX_SCROLL, 0, 1);
+            const ease = 1 - Math.pow(1 - p, 4);
+            const w = Math.max(MIN_W, Math.round(maxW - (maxW - MIN_W) * ease));
+            setWidthPx(w);
+          }
         } else {
           setWidthPx(null);
         }
@@ -87,38 +109,55 @@ export default function Navbar() {
     };
   }, []);
 
-  // Highlight aktif (IntersectionObserver) + fallback hash
+  // ScrollSpy pakai GSAP ScrollTrigger (sinkron dengan Smoother)
   useEffect(() => {
-    const ids = ITEMS.map((i) => i.id);
-    const sections = ids
-      .map((id) => document.getElementById(id))
-      .filter(Boolean);
-    if (!sections.length) return;
+    let triggers = [];
+    let killed = false;
 
-    const io = new IntersectionObserver(
-      (entries) => {
-        let top = null; // { id, ratio }
-        for (const en of entries) {
-          if (en.isIntersecting) {
-            const id = en.target.id;
-            const ratio = en.intersectionRatio;
-            if (!top || ratio > top.ratio) top = { id, ratio };
+    const init = async () => {
+      try {
+        const { gsap } = await import("gsap");
+        const { ScrollTrigger } = await import("gsap/ScrollTrigger");
+        gsap.registerPlugin(ScrollTrigger);
+
+        triggers = ITEMS.map(({ id }) =>
+          ScrollTrigger.create({
+            trigger: `#${id}`,
+            start: "top center",
+            end: "bottom center",
+            onEnter: () => !killed && setActiveId(id),
+            onEnterBack: () => !killed && setActiveId(id),
+          })
+        );
+
+        // set awal (kalau load di tengah/ada hash)
+        const PICK_Y = Math.round(window.innerHeight * 0.35);
+        const hash = window.location.hash?.slice(1);
+        if (hash && ITEMS.some((i) => i.id === hash)) {
+          setActiveId(hash);
+        } else {
+          for (const { id } of ITEMS) {
+            const el = document.getElementById(id);
+            if (!el) continue;
+            const r = el.getBoundingClientRect();
+            if (r.top <= PICK_Y && r.bottom >= PICK_Y) {
+              setActiveId(id);
+              break;
+            }
           }
         }
-        if (top) setActiveId(top.id);
-      },
-      { threshold: [0.4, 0.6, 0.75], rootMargin: "-20% 0% -60% 0%" }
-    );
 
-    sections.forEach((s) => io.observe(s));
+        ScrollTrigger.refresh();
+      } catch (e) {
+        console.warn("ScrollTrigger init failed:", e);
+      }
+    };
 
-    const hash = typeof window !== "undefined" ? window.location.hash : "";
-    if (hash?.startsWith("#")) {
-      const el = document.getElementById(hash.slice(1));
-      if (el) setActiveId(el.id);
-    }
-
-    return () => io.disconnect();
+    init();
+    return () => {
+      killed = true;
+      if (triggers.length) triggers.forEach((t) => t.kill());
+    };
   }, []);
 
   const onAnchorClick = (e, href) => {
@@ -128,12 +167,12 @@ export default function Navbar() {
   };
 
   const isActive = (href) => href.startsWith("#") && activeId === href.slice(1);
+
   const desktopWidthStyle = useMemo(
-    () => (widthPx ? { width: `${widthPx}px` } : undefined),
+    () => (widthPx ? { width: `${widthPx}px` } : { width: "80vw" }),
     [widthPx]
   );
 
-  // Transition untuk shared layout highlight
   const spring = reduce
     ? { duration: 0.12 }
     : { type: "spring", stiffness: 520, damping: 38, mass: 0.28 };
@@ -141,26 +180,42 @@ export default function Navbar() {
   return (
     <>
       {/* Desktop navbar */}
-      <header className="hidden lg:flex fixed top-3 left-0 right-0 z-[1000] justify-center pt-[env(safe-area-inset-top)]">
+      <header className="hidden lg:block fixed top-6 left-1/2 -translate-x-1/2 z-[1000] pt-[env(safe-area-inset-top)]">
         <nav
+          id="main-nav"
           className={[
             "bg-[var(--surface)]/80 border border-[var(--border)]",
-            "backdrop-blur-sm rounded-full transition-all duration-500 ease-in-out",
+            "backdrop-blur-sm rounded-full",
+            "transition-[width,background-color,border-color,box-shadow] duration-500 ease-in-out will-change-[width]",
             elevate ? "shadow-[var(--shadow-soft)]" : "shadow-none",
-            "w-[92%]",
           ].join(" ")}
           style={desktopWidthStyle}
           aria-label="Primary"
         >
-          <div className="flex items-center justify-between h-16 px-2 md:px-4 lg:px-6">
+          <div
+            className={[
+              "flex items-center justify-between",
+              compact ? "h-14 px-3 lg:px-5" : "h-16 px-4 lg:px-6",
+              "transition-[height,padding] duration-300",
+            ].join(" ")}
+          >
             <Link
               href="/"
-              className="text-[var(--heading)] text-lg font-extrabold tracking-wide hover:text-[var(--accent)] transition-colors px-4"
+              className={[
+                "text-[var(--heading)] font-extrabold tracking-wide hover:text-[var(--accent)] transition-colors",
+                compact ? "text-base" : "text-lg",
+              ].join(" ")}
             >
               Raxha
             </Link>
 
-            <ul className="relative flex items-center gap-1 md:gap-2 px-1">
+            <ul
+              className={[
+                "relative flex items-center",
+                compact ? "gap-1" : "gap-2",
+                "px-1",
+              ].join(" ")}
+            >
               {ITEMS.map((item) => {
                 const active = isActive(item.href);
                 return (
@@ -170,9 +225,12 @@ export default function Navbar() {
                       onClick={(e) => onAnchorClick(e, item.href)}
                       aria-current={active ? "page" : undefined}
                       data-active={active ? "true" : "false"}
-                      className="relative inline-flex h-10 items-center px-3 md:px-4 rounded-full font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                      className={[
+                        "relative inline-flex items-center rounded-full font-medium transition-colors",
+                        "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+                        compact ? "h-9 px-3" : "h-10 px-4",
+                      ].join(" ")}
                     >
-                      {/* Animated Pill (render hanya di item aktif) */}
                       {active && (
                         <motion.span
                           layoutId="nav-pill"
@@ -204,7 +262,7 @@ export default function Navbar() {
         </nav>
       </header>
 
-      {/* Mobile bottom bar (icon-only + animated bar) */}
+      {/* Mobile bottom bar */}
       <nav
         className="lg:hidden fixed left-2 right-2 z-[1000]"
         aria-label="Bottom navigation"
@@ -221,7 +279,7 @@ export default function Navbar() {
                     href={item.href}
                     onClick={(e) => onAnchorClick(e, item.href)}
                     aria-label={item.label}
-                    aria-current={active ? "true" : undefined}
+                    aria-current={active ? "page" : undefined}
                     data-active={active ? "true" : "false"}
                     className={[
                       "relative flex items-center justify-center h-12 rounded-xl transition",
@@ -242,7 +300,6 @@ export default function Navbar() {
                       aria-hidden="true"
                     />
 
-                    {/* Animated Icon Bar (render di item aktif) */}
                     {active && (
                       <motion.span
                         layoutId="tab-bar"
@@ -262,13 +319,7 @@ export default function Navbar() {
       </nav>
 
       {/* Spacers */}
-      <div className="lg:h-28 h-6" />
-      <div
-        className="lg:hidden"
-        style={{
-          height: "calc(3.75rem + max(0.5rem, env(safe-area-inset-bottom)))",
-        }}
-      />
+      
     </>
   );
 }

@@ -1,3 +1,4 @@
+// src/app/layout.js
 import "./styles/globals.css";
 import "./styles/token.css";
 
@@ -5,6 +6,7 @@ import ThemeProvider from "../components/layout/ThemeProvider";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import Container from "../components/layout/Container";
+import SmoothScroller from "../components/SmoothScroller";
 
 export const metadata = {
   title: "Raxha — Interactive Portfolio",
@@ -18,17 +20,16 @@ export default function RootLayout({ children }) {
         <ThemeProvider>
           <Navbar />
 
-          {/* 
-            Hapus pt-16 (Navbar sudah punya spacer).
-            Tambah pb untuk menghindari bottom bar menutupi konten di mobile.
-          */}
-          <main className="pb-[calc(3.75rem+max(0.5rem,env(safe-area-inset-bottom)))] lg:pb-0">
-            <Container className="py-10">{children}</Container>
-          </main>
 
-          <Footer />
+          <SmoothScroller>
+            <main className="pb-[calc(3.75rem+max(0.5rem,env(safe-area-inset-bottom)))] lg:pb-0">
+              <Container className="py-5">{children}</Container>
+              <Footer />
+            </main>
+          </SmoothScroller>
         </ThemeProvider>
       </body>
     </html>
   );
 }
+

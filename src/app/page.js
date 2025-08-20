@@ -1,9 +1,10 @@
 // src/app/page.js
 
 import Hero from "../components/sections/Hero";
-import SkillsSection from "../components/sections/SkillsSection";
 import ProjectsHighlights from "../components/sections/ProjectsHighlights";
 import ContactSection from "../components/sections/ContactSection";
+import AboutSection from "../components/sections/AboutSection";
+
 
 export default function HomePage() {
   return (
@@ -11,8 +12,7 @@ export default function HomePage() {
       {/* Hero / Intro */}
       <Hero />
 
-      {/* Skills / Tech Stack */}
-      <SkillsSection />
+      <AboutSection />
 
       {/* Featured Projects */}
       <ProjectsHighlights />

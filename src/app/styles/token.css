@@ -39,9 +39,14 @@
 
   /* Layout */
   --container: 1200px;
+
+   --nav-offset: 88px;
 }
 
 
+.section-anchor {
+  scroll-margin-top: var(--nav-offset);
+}
 /* Dark theme override (via next-themes -> <html class="dark">) */
 .dark {
   --bg:            #05060f;

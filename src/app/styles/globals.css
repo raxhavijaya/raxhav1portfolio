@@ -20,6 +20,7 @@
 
 html,
 body {
+  overflow-x: hidden;
   height: 100%;
 }
 
@@ -128,4 +129,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-ticker { animation: none !important; transform: none !important; }
 }
+
+/* sembunyikan scrollbar untuk container snap-scroll */
+.no-scrollbar {
+  -ms-overflow-style: none;      /* IE/Edge legacy */
+  scrollbar-width: none;         /* Firefox */
+  -webkit-overflow-scrolling: touch; /* momentum scroll iOS */
+}
+.no-scrollbar::-webkit-scrollbar { display: none; } /* WebKit */
 
